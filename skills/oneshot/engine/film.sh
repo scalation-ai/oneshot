@@ -135,6 +135,13 @@ T_="$ENGINE/tools"
 soundtrack(){   # the voice's clips first, then the score
   if [ -n "$VOICE" ]; then node "$T_/voice.cjs" "$PROJ" "$ID" || exit $?; fi
   node "$SCORE" "$WAV" || exit $?; }
+# the soundtrack again when it is missing or older than what it is made from: films.json (the film's music), the
+# score, and for a film with a voice its lines (the source page) and their timing. Rebuilt only when missing, it
+# outlived another track, a score edit or a changed line, and the film was heard (and measured) with its old sound
+fresh_soundtrack(){
+  local s; [ -f "$WAV" ] || { soundtrack; return; }
+  for s in "$PROJ/films.json" "$SCORE" ${VOICE:+"$ID.src.html"} ${VOICE:+"$ID.voice.json"}; do
+    if [ "$s" -nt "$WAV" ]; then soundtrack; return; fi; done; }
 case $CMD in
   build) echo "built films/$HTML";;
   check) node "$T_/errs.cjs" "$HTML" "$Q" $W $H;;
@@ -152,11 +159,11 @@ case $CMD in
           cp "$WORK/poster/"*.png "$OUTD/$TITLE $FMT poster.png"; echo "$OUTD/$TITLE $FMT poster.png";;
   voice) node "$T_/voice.cjs" "$PROJ" "$ID";;
   audio) soundtrack;;
-  onsets) [ -f "$WAV" ] || soundtrack
+  onsets) fresh_soundtrack
           if [ -n "$VOICE" ]; then   # the hits are the music's: measured without the voice, whose clips are listed after them
             NOVOICE=1 node "$SCORE" "$WORK/music.wav" >/dev/null; node "$T_/onsets.cjs" "$WORK/music.wav" "$BPM" 16 "$ID.voice.json"; rm -f "$WORK/music.wav"
           else node "$T_/onsets.cjs" "$WAV" "$BPM"; fi;;
-  listen) [ -f "$WAV" ] || soundtrack
+  listen) fresh_soundtrack
           # against REF, else against the film's own track alone: what the score adds on top of it is what is judged
           if [ -n "$REF" ]; then node "$T_/listen.cjs" "$WAV" "$REF"
           else MUSICONLY=1 NOVOICE=1 node "$SCORE" "$WORK/music-alone.wav" >/dev/null
@@ -166,7 +173,7 @@ case $CMD in
   quick|preview|final)
     # HyperFrames renders it (tools/hf.cjs): the film made a composition in renders/<film>-<format>/hf, its timeline
     # seeked 60 times a second, with HyperFrames' motion blur (none for quick); the final at twice the size, scaled down
-    [ -f "$WAV" ] || soundtrack
+    fresh_soundtrack
     if [ $CMD = final ]; then TAG=""; elif [ $CMD = preview ]; then TAG=" PREVIEW"; else TAG=" QUICK"; fi
     node "$T_/hf.cjs" "$HTML" "$WAV" $W $H $DUR "$Q" "$WORK/hf" "$OUTD/$TITLE $FMT$TAG.mp4" $CMD || exit 1
     [ -n "$KEEP" ] || { cp "$WORK/hf/render.log" "$WORK/render.log"; rm -rf "$WORK/hf"; }
