@@ -77,10 +77,14 @@ async function prepare(proj, what) {
   return { info, say };
 }
 
+// the soundtrack was mixed from the old music: it goes, so the next audio, onsets, listen or render writes it again
+// from the new one (until then the studio plays the film silent, never with the old track)
+const dropSoundtrack = (proj, f) => { if (f.wav) fs.rmSync(path.join(proj, 'films', f.wav), { force: true }); };
+
 async function use(proj, film, what) {
   const fj = path.join(proj, 'films.json'), F = JSON.parse(fs.readFileSync(fj, 'utf8'));
   if (!F[film]) throw new Error(`no film '${film}' in films.json`);
-  if (what === 'none') { F[film].music = 'none'; fs.writeFileSync(fj, JSON.stringify(F, null, 1) + '\n'); console.log(`${film}: no music, only the film's own sounds`); return; }
+  if (what === 'none') { F[film].music = 'none'; fs.writeFileSync(fj, JSON.stringify(F, null, 1) + '\n'); dropSoundtrack(proj, F[film]); console.log(`${film}: no music, only the film's own sounds`); return; }
   const { info, say } = await prepare(proj, what); console.log(say.trimEnd());
   // the film moves to the track's tempo: its bars stay, their length changes (its seconds round to whole bars)
   const f = F[film], bars = Math.max(1, Math.round(f.dur * f.bpm / 240)), was = f.bpm;
@@ -92,7 +96,7 @@ async function use(proj, film, what) {
     console.log(`${film} moves from ${was} to ${info.bpm} BPM: ${bars} bars, ${dur} s.` + (srcOk && scOk ? '' :
       ` Set BPM to ${info.bpm} by hand in ${srcOk ? '' : `films/${film}.src.html `}${scOk ? '' : `films/${f.score}`}: the line was not the template's.`));
   }
-  f.music = info; fs.writeFileSync(fj, JSON.stringify(F, null, 1) + '\n');
+  f.music = info; fs.writeFileSync(fj, JSON.stringify(F, null, 1) + '\n'); dropSoundtrack(proj, f);
   console.log(`${film}: ${info.track}, ${info.bpm} BPM, a bar ${info.bar} s, first bar line ${info.firstBar} s; the build from bar ${info.build}, the drop on bar ${info.drop}. Licence: music/${info.track}.LICENSE.txt`);
 }
 

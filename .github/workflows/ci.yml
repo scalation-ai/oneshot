@@ -10,7 +10,9 @@ permissions:
 
 jobs:
   self-test:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, where the engine's Playwright (1.60) installs no Chromium.
+    # Move it up together with Playwright.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       # Third-party actions are pinned to a full commit SHA.
